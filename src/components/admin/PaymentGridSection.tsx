@@ -86,18 +86,24 @@ export function PaymentGridSection({ children, payments, onRecord, crecheSection
 
   /* Liste filtrée : les enfants inactifs sont exclus */
   const filtered = useMemo(() => {
-    const monthKeys = SCHOOL_MONTHS.map(({ m }) => monthKey(schoolYear, m));
+    const monthKeys = selectedMonth !== null
+      ? [monthKey(schoolYear, selectedMonth)]
+      : SCHOOL_MONTHS.map(({ m }) => monthKey(schoolYear, m));
+    const q = search.trim().toLowerCase();
 
     return [...children]
       .filter((c) => {
         // Enfant actif uniquement
         if (c.active === false) return false;
-        // Recherche nom
-        const fullName = `${c.firstName} ${c.lastName}`.toLowerCase();
-        if (search && !fullName.includes(search.toLowerCase())) return false;
+        // Recherche nom (prénom + nom ou nom + prénom)
+        if (q) {
+          const full1 = `${c.firstName} ${c.lastName}`.toLowerCase();
+          const full2 = `${c.lastName} ${c.firstName}`.toLowerCase();
+          if (!full1.includes(q) && !full2.includes(q)) return false;
+        }
         // Section
-        if (filterSection && (c.section ?? "") !== filterSection) return false;
-        // Statut — au moins un mois avec ce statut dans l'année en cours
+        if (filterSection && (c.section ?? "").trim() !== filterSection.trim()) return false;
+        // Statut — au moins un mois avec ce statut dans la période (mois sélectionné ou année)
         if (filterStatus !== "all") {
           const hasStatus = monthKeys.some((mk) => {
             const p = payments.find((p) => p.childId === c.id && p.month === mk);
@@ -113,7 +119,7 @@ export function PaymentGridSection({ children, payments, onRecord, crecheSection
       .sort((a, b) =>
         `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`)
       );
-  }, [children, payments, search, filterSection, filterStatus, schoolYear]);
+  }, [children, payments, search, filterSection, filterStatus, schoolYear, selectedMonth]);
 
   function getPayment(childId: string, mk: string): Payment | undefined {
     return payments.find((p) => p.childId === childId && p.month === mk);
@@ -350,14 +356,11 @@ export function PaymentGridSection({ children, payments, onRecord, crecheSection
     margin-top: 10px;
   }
   .signature-block {
-    border: 1px dashed #cbd5e1;
-    border-radius: 8px;
-    padding: 8px 10px;
+    padding: 8px 0;
     height: 70px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    background: #fafafa;
   }
   .sig-title {
     font-size: 10px;

@@ -68,7 +68,7 @@ export function ReportsSection({
     );
     const preInscTotal = preInscPays.reduce((sum, p) => sum + (Number(p.montant) || 0), 0);
 
-    const total = childPaysTotal + preInscTotal;
+    const total = childPaysTotal;
 
     return {
       childPaysTotal,
@@ -237,10 +237,10 @@ export function ReportsSection({
 
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "0.85rem", padding: "0.45rem 0.65rem", background: "oklch(1 0 0 / .6)", borderRadius: "0.65rem", border: "1px solid oklch(0.55 0.22 142 / .2)" }}>
                   <div>
-                    <div style={{ fontWeight: 700, color: "oklch(0.30 0.08 270)" }}>📝 Pré-inscriptions</div>
+                    <div style={{ fontWeight: 700, color: "oklch(0.30 0.08 270)" }}>📝 Pré-inscriptions <span style={{ fontSize: "0.7rem", fontWeight: 500, color: "oklch(0.55 0.07 260)" }}>(affichage uniquement)</span></div>
                     <div style={{ fontSize: "0.72rem", color: "oklch(0.55 0.07 260)" }}>{gainsData.preInscCount} inscription{gainsData.preInscCount > 1 ? "s" : ""} pour ce mois</div>
                   </div>
-                  <div style={{ fontWeight: 800, color: "oklch(0.35 0.18 142)" }}>{money(gainsData.preInscTotal)}</div>
+                  <div style={{ fontWeight: 800, color: "oklch(0.45 0.12 260)" }}>{money(gainsData.preInscTotal)}</div>
                 </div>
               </div>
             </div>
