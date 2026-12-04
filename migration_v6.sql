@@ -30,3 +30,4 @@ create policy "allow_all_nani_presences"
   for all
   using (true)
   with check (true);
+
