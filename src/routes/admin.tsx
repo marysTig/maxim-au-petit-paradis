@@ -426,6 +426,8 @@ function AdminDashboard() {
       if (!updated.find((n) => n.id === old.id)) {
         const { error } = await supabase.from("nanis").delete().eq("id", old.id);
         if (error) reportWrite("suppression nani", error);
+        await supabase.from("nani_payments").delete().eq("nani_id", old.id);
+        setNaniPayments((prev) => prev.filter((p) => p.naniId !== old.id));
       }
     }
   }
@@ -953,7 +955,7 @@ function AdminDashboard() {
             presences={naniPresences}
             onSavePresences={saveNaniPresences}
             crecheSections={crecheSections}
-            naniPayments={naniPayments}
+            naniPayments={naniPayments.filter((p) => nanis.some((n) => n.id === p.naniId))}
             onSaveNaniPayment={saveNaniPayment}
             onDeleteNaniPayment={deleteNaniPayment}
           />
@@ -974,7 +976,7 @@ function AdminDashboard() {
             crecheSections={crecheSections}
             payments={payments}
             preInscrits={preInscrits}
-            naniPayments={naniPayments}
+            naniPayments={naniPayments.filter((p) => nanis.some((n) => n.id === p.naniId))}
             finance={finance}
           />
         )}
