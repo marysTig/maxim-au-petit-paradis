@@ -81,10 +81,12 @@ export function ReportsSection({
 
   /* ── 2. Calcul des Dépenses (Salaires des nanis + Dépenses financement du mois) ── */
   const depensesData = useMemo(() => {
-    // Salaires des nanis versés pour ce mois
-    const naniPays = (naniPayments ?? []).filter(
-      (p) => (p.periodeRef && p.periodeRef.startsWith(month)) || (p.datePaiement && p.datePaiement.startsWith(month))
-    );
+    // Salaires des nanis versés pour ce mois (uniquement ceux avec un versement réel ou statut "paye")
+    const naniPays = (naniPayments ?? []).filter((p) => {
+      const inMonth = (p.periodeRef && p.periodeRef.startsWith(month)) || (p.datePaiement && p.datePaiement.startsWith(month));
+      const hasPaid = (Number(p.montantVerse) || 0) > 0 || p.statut === "paye";
+      return Boolean(inMonth && hasPaid);
+    });
     const naniSalairesTotal = naniPays.reduce((sum, p) => {
       const verse = Number(p.montantVerse) || 0;
       if (verse > 0) return sum + verse;
