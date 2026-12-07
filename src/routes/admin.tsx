@@ -2816,6 +2816,7 @@ function NanisSection({
   const [presenceModal, setPresenceModal] = useState<{ nani: Nani; month: string } | null>(null);
   const [dayPicker, setDayPicker] = useState<{ naniId: string; month: string; day: string } | null>(null);
   const [printPicker, setPrintPicker] = useState<{ nani: Nani } | null>(null);
+  const [selectedNaniIdsForPrint, setSelectedNaniIdsForPrint] = useState<string[]>([]);
   const [editNaniId, setEditNaniId] = useState<string | null>(null);
 
   /* ── Payment form state ── */
@@ -2891,84 +2892,80 @@ function NanisSection({
     setCurrentMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
   }
 
-  function printNaniMonth(nani: Nani, month: string) {
-    const key = `${nani.id}::${month}`;
-    const map: Record<string, DayStatus> = presences[key] ?? {};
-    const days = daysInMonth(month);
+  function printNaniMonth(naniOrList: Nani | Nani[], month: string) {
+    const naniList = Array.isArray(naniOrList) ? naniOrList : [naniOrList];
+    if (naniList.length === 0) return;
+
     const label = new Date(month + "-01").toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
     const labelCap = label.charAt(0).toUpperCase() + label.slice(1);
-    const nPresent = Object.values(map).filter((s) => s === "present").length;
-    const nAbsent  = Object.values(map).filter((s) => s === "absent").length;
     const printedOn = new Date().toLocaleDateString("fr-FR");
 
-    const rows = days.map((day) => {
-      const status  = map[day] as DayStatus | undefined;
-      const dayDate = new Date(day + "T12:00:00");
-      const jsDay   = dayDate.getDay();
-      const isWeekend = jsDay === 0 || jsDay === 5 || jsDay === 6;
-      const dayLabel  = dayDate.toLocaleDateString("fr-FR", { weekday: "long", day: "2-digit", month: "long" });
-      const dayLabelCap = dayLabel.charAt(0).toUpperCase() + dayLabel.slice(1);
-
-      let statusText = "\u2014";
-      let bg = "#fff"; let txtColor = "#333"; let italic = "";
-      if (status === "present")     { statusText = "Presente"; bg = "#e8f8ee"; txtColor = "#1a5c35"; }
-      else if (status === "absent") { statusText = "Absente";  bg = "#fde8e8"; txtColor = "#7a1a1a"; }
-      else if (isWeekend)           { statusText = "Week-end"; bg = "#f5f5f8"; txtColor = "#999";    italic = "font-style:italic"; }
-
-      return `<tr style="background:${bg}"><td style="padding:3px 8px;border-bottom:1px solid #e8e8e8;font-size:9pt;color:${txtColor};${italic}">${dayLabelCap}</td><td style="padding:3px 8px;border-bottom:1px solid #e8e8e8;font-size:9pt;font-weight:600;text-align:center;color:${txtColor};${italic};width:100px">${statusText}</td></tr>`;
+    const rows = naniList.map((nani) => {
+      const key = `${nani.id}::${month}`;
+      const map: Record<string, DayStatus> = presences[key] ?? {};
+      const nPresent = Object.values(map).filter((s) => s === "present").length;
+      const nAbsent  = Object.values(map).filter((s) => s === "absent").length;
+      const grp = nani.group ? `<div style="font-size:8pt;color:#666;margin-top:2px;">${nani.group}</div>` : "";
+      return `<tr>
+        <td style="padding:8px 10px;border-bottom:1px solid #e8e8e8;font-size:10pt;font-weight:700;color:#1a1a1a;">${nani.firstName} ${nani.lastName}${grp}</td>
+        <td style="padding:8px 10px;border-bottom:1px solid #e8e8e8;font-size:10pt;color:#333;">${labelCap}</td>
+        <td style="padding:8px 10px;border-bottom:1px solid #e8e8e8;font-size:10pt;font-weight:700;text-align:center;color:#1a5c35;background:#f3fbf6;">${nPresent} jour${nPresent !== 1 ? "s" : ""}</td>
+        <td style="padding:8px 10px;border-bottom:1px solid #e8e8e8;font-size:10pt;font-weight:700;text-align:center;color:#7a1a1a;background:#fdf4f4;">${nAbsent} jour${nAbsent !== 1 ? "s" : ""}</td>
+      </tr>`;
     }).join("");
 
-    const grp = nani.group ? ` | Groupe\u00a0: ${nani.group}` : "";
+    const titleText = naniList.length === 1
+      ? `Presences ${naniList[0].firstName} ${naniList[0].lastName} - ${labelCap}`
+      : `Recapitulatif presences (${naniList.length} nanis) - ${labelCap}`;
+
     const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
-<title>Presences ${nani.firstName} ${nani.lastName} - ${labelCap}</title>
+<title>${titleText}</title>
 <style>
-  @page { size: A4 landscape; margin: 8mm 10mm; }
+  @page { size: A4 portrait; margin: 10mm 12mm; }
   html, body {
     margin: 0; padding: 0;
     font-family: Arial, Helvetica, sans-serif;
     font-size: 10pt; color: #1a1a1a; background: #fff;
-    /* reset everything that could cause phantom pages */
     min-height: 0 !important; height: auto !important;
     overflow: visible;
   }
   * { box-sizing: border-box; page-break-inside: auto; break-inside: auto; }
   .wrap { padding: 0; margin: 0; }
-  .hdr { text-align: center; border-bottom: 2px solid #4a3880; padding-bottom: 6px; margin-bottom: 8px; }
-  .hdr h1 { font-size: 15pt; font-weight: 700; color: #2d1f6e; margin: 0 0 2px; letter-spacing: .04em; }
-  .hdr p  { font-size: 9.5pt; color: #444; margin: 0; }
+  .hdr { text-align: center; border-bottom: 2px solid #4a3880; padding-bottom: 8px; margin-bottom: 14px; }
+  .hdr h1 { font-size: 16pt; font-weight: 700; color: #2d1f6e; margin: 0 0 4px; letter-spacing: .04em; }
+  .hdr p  { font-size: 10pt; color: #444; margin: 2px 0; }
   .hdr strong { color: #111; }
-  .sum { display: flex; gap: 12px; margin-bottom: 8px; }
-  .sb { padding: 4px 12px; border-radius: 5px; font-weight: 700; font-size: 9pt; }
-  .sp { background: #e8f8ee; color: #1a5c35; border: 1px solid #b2dfcc; }
-  .sa { background: #fde8e8; color: #7a1a1a; border: 1px solid #f5b8b8; }
   table { width: 100%; border-collapse: collapse; margin: 0; }
   thead th {
     background: #2d1f6e; color: #fff;
-    padding: 5px 8px; text-align: left;
-    font-size: 8pt; text-transform: uppercase; letter-spacing: .05em;
+    padding: 8px 10px; text-align: left;
+    font-size: 8.5pt; text-transform: uppercase; letter-spacing: .05em;
   }
-  thead th:last-child { text-align: center; width: 100px; }
-  .ftr { margin-top: 8px; font-size: 7.5pt; color: #aaa; text-align: right; }
+  thead th.center { text-align: center; width: 130px; }
+  .ftr { margin-top: 14px; font-size: 8pt; color: #888; text-align: right; }
   @media print {
     html, body { margin: 0; padding: 0; min-height: 0; height: auto; }
     .no-print, button { display: none !important; }
-    * { page-break-inside: auto !important; break-inside: auto !important; }
     table { page-break-inside: auto; }
     tr { page-break-inside: avoid; }
+    thead th { background: #2d1f6e !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
 </style>
 </head><body><div class="wrap">
 <div class="hdr">
   <h1>Maxim Creche</h1>
-  <p><strong>Rapport de presence &ndash; ${nani.firstName} ${nani.lastName}</strong>${grp}</p>
-  <p>Periode : ${labelCap}</p>
-</div>
-<div class="sum">
-  <span class="sb sp">${nPresent} jour${nPresent !== 1 ? "s" : ""} present${nPresent !== 1 ? "s" : ""}</span>
-  <span class="sb sa">${nAbsent} jour${nAbsent !== 1 ? "s" : ""} absent${nAbsent !== 1 ? "s" : ""}</span>
+  <p><strong>Recapitulatif des presences</strong></p>
+  <p>Mois : <strong>${labelCap}</strong></p>
 </div>
 <table>
-  <thead><tr><th>Jour</th><th style="text-align:center">Statut</th></tr></thead>
+  <thead>
+    <tr>
+      <th>Nom</th>
+      <th>Le mois</th>
+      <th class="center">Jours presente</th>
+      <th class="center">Jours absente</th>
+    </tr>
+  </thead>
   <tbody>${rows}</tbody>
 </table>
 <div class="ftr">Imprime le ${printedOn} | Maxim Creche</div>
@@ -2976,7 +2973,7 @@ function NanisSection({
 <script>window.onload=function(){window.print();window.onafterprint=function(){window.close();};};<\/script>
 </body></html>`;
 
-    const w = window.open("", "_blank", "width=1000,height=750");
+    const w = window.open("", "_blank", "width=900,height=700");
     w?.document.write(html);
     w?.document.close();
   }
@@ -3184,16 +3181,55 @@ function NanisSection({
           ? <EmptyState icon="💰" text="Aucune nani enregistrée. Ajoutez d'abord une nani." />
           : (
             <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-              {/* Navigation mois */}
-              <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap", marginBottom: "0.25rem" }}>
-                <button onClick={prevMonth} style={{ display: "flex", alignItems: "center", padding: "0.4rem 0.75rem", borderRadius: "9999px", border: "1.5px solid oklch(0.80 0.07 260 / .5)", background: "white", cursor: "pointer", fontFamily: "var(--font-display)", fontWeight: 700, fontSize: "0.85rem", color: "oklch(0.45 0.10 270)" }}>◄</button>
-                <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: "1rem", color: "oklch(0.35 0.10 270)", textTransform: "capitalize", minWidth: "150px", textAlign: "center" }}>
-                  {monthLabel}
+              {/* Navigation mois & impression groupée */}
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.75rem", flexWrap: "wrap", marginBottom: "0.25rem" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+                  <button onClick={prevMonth} style={{ display: "flex", alignItems: "center", padding: "0.4rem 0.75rem", borderRadius: "9999px", border: "1.5px solid oklch(0.80 0.07 260 / .5)", background: "white", cursor: "pointer", fontFamily: "var(--font-display)", fontWeight: 700, fontSize: "0.85rem", color: "oklch(0.45 0.10 270)" }}>◄</button>
+                  <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: "1rem", color: "oklch(0.35 0.10 270)", textTransform: "capitalize", minWidth: "150px", textAlign: "center" }}>
+                    {monthLabel}
+                  </div>
+                  <button onClick={nextMonth} disabled={currentMonth >= todayMonth} style={{ display: "flex", alignItems: "center", padding: "0.4rem 0.75rem", borderRadius: "9999px", border: "1.5px solid oklch(0.80 0.07 260 / .5)", background: "white", cursor: currentMonth >= todayMonth ? "not-allowed" : "pointer", fontFamily: "var(--font-display)", fontWeight: 700, fontSize: "0.85rem", color: currentMonth >= todayMonth ? "oklch(0.78 0.04 265)" : "oklch(0.45 0.10 270)", opacity: currentMonth >= todayMonth ? 0.5 : 1 }}>►</button>
+                  {currentMonth !== todayMonth && (
+                    <button onClick={() => setCurrentMonth(todayMonth)} style={{ padding: "0.35rem 0.8rem", borderRadius: "9999px", border: "none", background: "oklch(0.60 0.20 260 / .12)", color: "oklch(0.42 0.16 260)", fontFamily: "var(--font-display)", fontWeight: 700, fontSize: "0.78rem", cursor: "pointer" }}>Aujourd'hui</button>
+                  )}
                 </div>
-                <button onClick={nextMonth} disabled={currentMonth >= todayMonth} style={{ display: "flex", alignItems: "center", padding: "0.4rem 0.75rem", borderRadius: "9999px", border: "1.5px solid oklch(0.80 0.07 260 / .5)", background: "white", cursor: currentMonth >= todayMonth ? "not-allowed" : "pointer", fontFamily: "var(--font-display)", fontWeight: 700, fontSize: "0.85rem", color: currentMonth >= todayMonth ? "oklch(0.78 0.04 265)" : "oklch(0.45 0.10 270)", opacity: currentMonth >= todayMonth ? 0.5 : 1 }}>►</button>
-                {currentMonth !== todayMonth && (
-                  <button onClick={() => setCurrentMonth(todayMonth)} style={{ padding: "0.35rem 0.8rem", borderRadius: "9999px", border: "none", background: "oklch(0.60 0.20 260 / .12)", color: "oklch(0.42 0.16 260)", fontFamily: "var(--font-display)", fontWeight: 700, fontSize: "0.78rem", cursor: "pointer" }}>Aujourd'hui</button>
-                )}
+
+                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (selectedNaniIdsForPrint.length === nanis.length) {
+                        setSelectedNaniIdsForPrint([]);
+                      } else {
+                        setSelectedNaniIdsForPrint(nanis.map((x) => x.id));
+                      }
+                    }}
+                    style={{
+                      padding: "0.38rem 0.85rem", borderRadius: "9999px", border: "1.5px solid oklch(0.78 0.06 265 / .6)",
+                      background: "white", color: "oklch(0.40 0.10 270)", fontFamily: "var(--font-display)", fontWeight: 700, fontSize: "0.8rem", cursor: "pointer",
+                    }}
+                  >
+                    {selectedNaniIdsForPrint.length === nanis.length ? "Tout désélectionner" : "Tout sélectionner"}
+                  </button>
+                  {selectedNaniIdsForPrint.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const selected = nanis.filter((x) => selectedNaniIdsForPrint.includes(x.id));
+                        printNaniMonth(selected, currentMonth);
+                      }}
+                      style={{
+                        display: "flex", alignItems: "center", gap: "0.35rem",
+                        padding: "0.42rem 0.95rem", borderRadius: "9999px", border: "none",
+                        background: "linear-gradient(135deg, oklch(0.55 0.20 280), oklch(0.45 0.20 260))",
+                        color: "#fff", fontFamily: "var(--font-display)", fontWeight: 700, fontSize: "0.82rem", cursor: "pointer",
+                        boxShadow: "0 2px 10px oklch(0.50 0.20 270 / .3)",
+                      }}
+                    >
+                      🖨️ Imprimer la sélection ({selectedNaniIdsForPrint.length})
+                    </button>
+                  )}
+                </div>
               </div>
               {nanis.map((n) => {
                 const nPresent = countPresent(n.id, currentMonth);
@@ -3211,11 +3247,26 @@ function NanisSection({
                   <div key={n.id} style={{ ...card, display: "flex", flexDirection: "column", gap: "1rem" }}>
                     {/* ── En-tête nani ── */}
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem" }}>
-                      <div>
-                        <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: "0.95rem", color: "oklch(0.28 0.08 270)" }}>
-                          {n.firstName} {n.lastName}
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
+                        <input
+                          type="checkbox"
+                          checked={selectedNaniIdsForPrint.includes(n.id)}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedNaniIdsForPrint((prev) => [...prev, n.id]);
+                            } else {
+                              setSelectedNaniIdsForPrint((prev) => prev.filter((id) => id !== n.id));
+                            }
+                          }}
+                          title="Sélectionner pour l'impression"
+                          style={{ width: 17, height: 17, accentColor: "oklch(0.55 0.20 280)", cursor: "pointer" }}
+                        />
+                        <div>
+                          <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: "0.95rem", color: "oklch(0.28 0.08 270)" }}>
+                            {n.firstName} {n.lastName}
+                          </div>
+                          {n.group && <div style={{ fontSize: "0.78rem", color: "oklch(0.55 0.07 260)", marginTop: "0.15rem" }}>{n.group}</div>}
                         </div>
-                        {n.group && <div style={{ fontSize: "0.78rem", color: "oklch(0.55 0.07 260)", marginTop: "0.15rem" }}>{n.group}</div>}
                       </div>
                       <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
                         <div style={{ display: "flex", gap: "0.4rem" }}>

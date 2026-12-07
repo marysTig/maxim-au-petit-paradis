@@ -335,7 +335,7 @@ function Index() {
 
         <Section title="Nous suivre">
           <LinkBtn external href="https://www.tiktok.com/@crche.maxim?_r=1&_t=ZS-9AhP45qkZFs" color="bg-kid-pink" icon={<IconTikTok />} label="TikTok" />
-          <LinkBtn external href="https://www.facebook.com/share/1CbWm954Qr/" color="bg-kid-orange" icon={<IconFacebook />} label="Facebook" />
+          <LinkBtn external href="https://www.facebook.com/share/1EC26NsNFs/" color="bg-kid-orange" icon={<IconFacebook />} label="Facebook" />
           <LinkBtn external href="mailto:maximecole06@gmail.com" color="bg-kid-blue" icon={<IconGmail />} label="maximecole06@gmail.com" />
         </Section>
 
