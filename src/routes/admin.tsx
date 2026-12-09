@@ -2879,7 +2879,8 @@ function NanisSection({
     return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}`;
   })();
   const [currentMonth, setCurrentMonth] = useState(todayMonth);
-  const [printPickerMonth, setPrintPickerMonth] = useState(todayMonth);
+  const [printPickerMonths, setPrintPickerMonths] = useState<string[]>([todayMonth]);
+  const [printPickerYear, setPrintPickerYear] = useState<number>(() => new Date().getFullYear());
 
   function prevMonth() {
     const [y, m] = currentMonth.split("-").map(Number);
@@ -2892,31 +2893,40 @@ function NanisSection({
     setCurrentMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
   }
 
-  function printNaniMonth(naniOrList: Nani | Nani[], month: string) {
+  function printNaniMonth(naniOrList: Nani | Nani[], monthsOrMonth: string | string[]) {
     const naniList = Array.isArray(naniOrList) ? naniOrList : [naniOrList];
-    if (naniList.length === 0) return;
+    const monthList = (Array.isArray(monthsOrMonth) ? monthsOrMonth : [monthsOrMonth]).slice().sort();
+    if (naniList.length === 0 || monthList.length === 0) return;
 
-    const label = new Date(month + "-01").toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
-    const labelCap = label.charAt(0).toUpperCase() + label.slice(1);
     const printedOn = new Date().toLocaleDateString("fr-FR");
+    const formatMonthCap = (m: string) => {
+      const lbl = new Date(m + "-01").toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+      return lbl.charAt(0).toUpperCase() + lbl.slice(1);
+    };
 
-    const rows = naniList.map((nani) => {
-      const key = `${nani.id}::${month}`;
-      const map: Record<string, DayStatus> = presences[key] ?? {};
-      const nPresent = Object.values(map).filter((s) => s === "present").length;
-      const nAbsent  = Object.values(map).filter((s) => s === "absent").length;
-      const grp = nani.group ? `<div style="font-size:8pt;color:#666;margin-top:2px;">${nani.group}</div>` : "";
-      return `<tr>
-        <td style="padding:8px 10px;border-bottom:1px solid #e8e8e8;font-size:10pt;font-weight:700;color:#1a1a1a;">${nani.firstName} ${nani.lastName}${grp}</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #e8e8e8;font-size:10pt;color:#333;">${labelCap}</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #e8e8e8;font-size:10pt;font-weight:700;text-align:center;color:#1a5c35;background:#f3fbf6;">${nPresent} jour${nPresent !== 1 ? "s" : ""}</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #e8e8e8;font-size:10pt;font-weight:700;text-align:center;color:#7a1a1a;background:#fdf4f4;">${nAbsent} jour${nAbsent !== 1 ? "s" : ""}</td>
-      </tr>`;
-    }).join("");
+    const rows = naniList.flatMap((nani) =>
+      monthList.map((month) => {
+        const key = `${nani.id}::${month}`;
+        const map: Record<string, DayStatus> = presences[key] ?? {};
+        const nPresent = Object.values(map).filter((s) => s === "present").length;
+        const nAbsent  = Object.values(map).filter((s) => s === "absent").length;
+        const grp = nani.group ? `<div style="font-size:8pt;color:#666;margin-top:2px;">${nani.group}</div>` : "";
+        return `<tr>
+          <td style="padding:8px 10px;border-bottom:1px solid #e8e8e8;font-size:10pt;font-weight:700;color:#1a1a1a;">${nani.firstName} ${nani.lastName}${grp}</td>
+          <td style="padding:8px 10px;border-bottom:1px solid #e8e8e8;font-size:10pt;color:#333;">${formatMonthCap(month)}</td>
+          <td style="padding:8px 10px;border-bottom:1px solid #e8e8e8;font-size:10pt;font-weight:700;text-align:center;color:#1a5c35;background:#f3fbf6;">${nPresent} jour${nPresent !== 1 ? "s" : ""}</td>
+          <td style="padding:8px 10px;border-bottom:1px solid #e8e8e8;font-size:10pt;font-weight:700;text-align:center;color:#7a1a1a;background:#fdf4f4;">${nAbsent} jour${nAbsent !== 1 ? "s" : ""}</td>
+        </tr>`;
+      })
+    ).join("");
+
+    const periodText = monthList.length === 1
+      ? formatMonthCap(monthList[0])
+      : `${monthList.length} mois (${monthList.map(formatMonthCap).join(", ")})`;
 
     const titleText = naniList.length === 1
-      ? `Presences ${naniList[0].firstName} ${naniList[0].lastName} - ${labelCap}`
-      : `Recapitulatif presences (${naniList.length} nanis) - ${labelCap}`;
+      ? `Presences ${naniList[0].firstName} ${naniList[0].lastName}`
+      : `Recapitulatif presences (${naniList.length} nanis)`;
 
     const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
 <title>${titleText}</title>
@@ -2955,7 +2965,7 @@ function NanisSection({
 <div class="hdr">
   <h1>Maxim Creche</h1>
   <p><strong>Recapitulatif des presences</strong></p>
-  <p>Mois : <strong>${labelCap}</strong></p>
+  <p>Mois : <strong>${periodText}</strong></p>
 </div>
 <table>
   <thead>
@@ -3106,7 +3116,7 @@ function NanisSection({
                     {n.group ? <span style={badge("oklch(0.52 0.20 280)")}>{n.group}</span> : <span style={{ color: "oklch(0.72 0.04 265)" }}>—</span>}
                   </div>
                   <button
-                    onClick={() => { setPrintPickerMonth(todayMonth); setPrintPicker({ nani: n }); }}
+                    onClick={() => { setPrintPickerMonths([todayMonth]); setPrintPickerYear(new Date().getFullYear()); setPrintPicker({ nani: n }); }}
                     title="Imprimer le récapitulatif"
                     style={{ display: "flex", alignItems: "center", padding: "0.35rem 0.5rem", borderRadius: "0.6rem", border: "1.5px solid oklch(0.55 0.18 280 / .4)", background: "oklch(0.55 0.18 280 / .08)", color: "oklch(0.38 0.15 280)", cursor: "pointer" }}
                   >
@@ -3287,8 +3297,8 @@ function NanisSection({
                             📅 Présences
                           </button>
                           <button
-                            onClick={() => printNaniMonth(n, currentMonth)}
-                            title="Imprimer le récapitulatif"
+                            onClick={() => { setPrintPickerMonths([currentMonth]); setPrintPickerYear(Number(currentMonth.slice(0, 4)) || new Date().getFullYear()); setPrintPicker({ nani: n }); }}
+                            title="Imprimer le récapitulatif (1 ou plusieurs mois)"
                             style={{
                               display: "flex", alignItems: "center", gap: "0.35rem",
                               padding: "0.4rem 0.85rem", borderRadius: "9999px", border: "1.5px solid oklch(0.55 0.18 280 / .4)",
@@ -3778,6 +3788,131 @@ function NanisSection({
               >
                 ✓ Fermer
               </button>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ── MODALE IMPRESSION MULTI-MOIS POUR UNE NANI ── */}
+      {printPicker && (() => {
+        const { nani } = printPicker;
+        const monthNames = [
+          "Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
+          "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre",
+        ];
+        const toggleMonth = (mk: string) => {
+          setPrintPickerMonths((prev) =>
+            prev.includes(mk) ? prev.filter((x) => x !== mk) : [...prev, mk]
+          );
+        };
+
+        return (
+          <div
+            onClick={() => setPrintPicker(null)}
+            style={{
+              position: "fixed", inset: 0, zIndex: 10002,
+              background: "oklch(0.15 0.08 265 / .65)", backdropFilter: "blur(6px)",
+              display: "flex", alignItems: "center", justifyContent: "center", padding: "1.5rem",
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                background: "linear-gradient(160deg, oklch(0.99 0.01 265), oklch(0.96 0.03 270))",
+                borderRadius: "1.5rem", boxShadow: "0 24px 80px oklch(0.30 0.15 270 / .35)",
+                width: "100%", maxWidth: "460px", padding: "1.75rem", position: "relative",
+              }}
+            >
+              <button
+                onClick={() => setPrintPicker(null)}
+                style={{ position: "absolute", top: "1rem", right: "1rem", background: "oklch(0.577 0.245 27 / .10)", border: "none", borderRadius: "50%", width: "2rem", height: "2rem", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "oklch(0.50 0.22 27)" }}
+              >
+                <X size={16} />
+              </button>
+
+              <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: "1.1rem", color: "oklch(0.25 0.10 270)", marginBottom: "0.25rem" }}>
+                🖨️ Imprimer — {nani.firstName} {nani.lastName}
+              </div>
+              <div style={{ fontSize: "0.82rem", color: "oklch(0.52 0.07 260)", marginBottom: "1rem" }}>
+                Sélectionnez un ou plusieurs mois à inclure dans le récapitulatif :
+              </div>
+
+              {/* Sélecteur d'année */}
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "1rem", marginBottom: "1rem" }}>
+                <button
+                  type="button"
+                  onClick={() => setPrintPickerYear((y) => y - 1)}
+                  style={{ padding: "0.3rem 0.75rem", borderRadius: "9999px", border: "1.5px solid oklch(0.82 0.06 260 / .5)", background: "white", cursor: "pointer", fontWeight: 700, color: "oklch(0.45 0.10 270)" }}
+                >◄</button>
+                <span style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: "1rem", color: "oklch(0.30 0.10 270)" }}>
+                  {printPickerYear}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPrintPickerYear((y) => y + 1)}
+                  style={{ padding: "0.3rem 0.75rem", borderRadius: "9999px", border: "1.5px solid oklch(0.82 0.06 260 / .5)", background: "white", cursor: "pointer", fontWeight: 700, color: "oklch(0.45 0.10 270)" }}
+                >►</button>
+              </div>
+
+              {/* Grille des 12 mois */}
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "0.5rem", marginBottom: "1.25rem" }}>
+                {monthNames.map((name, idx) => {
+                  const mk = `${printPickerYear}-${String(idx + 1).padStart(2, "0")}`;
+                  const checked = printPickerMonths.includes(mk);
+                  return (
+                    <button
+                      key={mk}
+                      type="button"
+                      onClick={() => toggleMonth(mk)}
+                      style={{
+                        padding: "0.5rem 0.4rem",
+                        borderRadius: "0.75rem",
+                        border: checked ? "2px solid oklch(0.55 0.20 280)" : "1.5px solid oklch(0.85 0.05 265)",
+                        background: checked ? "oklch(0.55 0.20 280)" : "white",
+                        color: checked ? "#fff" : "oklch(0.35 0.08 270)",
+                        fontFamily: "var(--font-display)",
+                        fontWeight: checked ? 700 : 600,
+                        fontSize: "0.82rem",
+                        cursor: "pointer",
+                        transition: "all .12s",
+                      }}
+                    >
+                      {checked ? "✓ " : ""}{name}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div style={{ display: "flex", gap: "0.6rem" }}>
+                <button
+                  type="button"
+                  onClick={() => setPrintPicker(null)}
+                  style={{ flex: 1, padding: "0.65rem", borderRadius: "9999px", border: "1.5px solid oklch(0.82 0.06 260)", background: "white", color: "oklch(0.45 0.08 265)", fontFamily: "var(--font-display)", fontWeight: 700, cursor: "pointer" }}
+                >
+                  Annuler
+                </button>
+                <button
+                  type="button"
+                  disabled={printPickerMonths.length === 0}
+                  onClick={() => {
+                    printNaniMonth(nani, printPickerMonths);
+                    setPrintPicker(null);
+                  }}
+                  style={{
+                    flex: 2,
+                    padding: "0.65rem",
+                    borderRadius: "9999px",
+                    border: "none",
+                    cursor: printPickerMonths.length === 0 ? "not-allowed" : "pointer",
+                    background: printPickerMonths.length === 0 ? "oklch(0.85 0.03 265)" : "linear-gradient(135deg, oklch(0.55 0.20 280), oklch(0.45 0.20 260))",
+                    color: "#fff",
+                    fontFamily: "var(--font-display)",
+                    fontWeight: 700,
+                  }}
+                >
+                  🖨️ Imprimer ({printPickerMonths.length} mois)
+                </button>
+              </div>
             </div>
           </div>
         );
