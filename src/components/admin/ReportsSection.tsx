@@ -55,10 +55,9 @@ export function ReportsSection({
 
   /* ── 1. Calcul des Gains (Paiements enfants + Pré-inscriptions du mois) ── */
   const gainsData = useMemo(() => {
-    // Paiements des enfants pour ce mois (status "paid")
-    // Note : parenthèses explicites pour éviter le bug de priorité || vs &&
+    // Paiements des enfants pour ce mois (status "paid", rattachés au mois p.month pour éviter les doublons)
     const childPays = (payments ?? []).filter(
-      (p) => p.status === "paid" && (p.month === month || (p.paidAt && p.paidAt.startsWith(month)))
+      (p) => p.status === "paid" && p.month === month
     );
     const childPaysTotal = childPays.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
 
